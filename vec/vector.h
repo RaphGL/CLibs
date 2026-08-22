@@ -232,3 +232,6 @@ G(Vector_of)
 #endif
 #undef VEC_ITEM_TYPE
 #undef VEC_SUFFIX
+#undef G
+#undef _G
+#undef __G
