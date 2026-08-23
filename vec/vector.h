@@ -22,15 +22,16 @@
 typedef void *(*VecAllocFunc)(size_t);
 typedef void (*VecFreeFunc)(void *);
 
-   #ifndef VEC_ALLOCATOR_STRUCT_STUB_DECLARED
-      #define VEC_ALLOCATOR_STRUCT_STUB_DECLARED
-typedef struct vec_allocator {
-   VecAllocFunc alloc;
-   VecFreeFunc free;
-} VecAllocator;
-   #endif
+#ifndef VEC_ALLOCATOR_STRUCT_STUB_DECLARED
+   #define VEC_ALLOCATOR_STRUCT_STUB_DECLARED
+   typedef struct vec_allocator {
+      VecAllocFunc alloc;
+      VecFreeFunc free;
+   } VecAllocator;
+#endif
 
-   #define VEC_DEFAULT_ALLOCATOR ((VecAllocator) { .alloc = malloc, .free = free })
+#define VEC_DEFAULT_ALLOCATOR ((VecAllocator) { .alloc = malloc, .free = free })
+#define VEC_INIT_CAP_SIZE 8
 
 typedef struct G(vector_of) {
    VecAllocator allocator;
@@ -53,8 +54,7 @@ bool G(vec_remove)(G(Vector_of) * vec, const size_t index, VEC_ITEM_TYPE *dest);
 bool G(vec_is_empty)(const G(Vector_of) * vec);
 bool G(vec_append)(G(Vector_of) * dest, const G(Vector_of) * src);
 G(Vector_of)
-    * G(vec_from)(
-        VecAllocator allocator, VEC_ITEM_TYPE *const arr, size_t length, size_t item_size);
+*G(vec_from)(VecAllocator allocator, VEC_ITEM_TYPE *const arr, size_t length);
 
 #else
 
@@ -78,10 +78,10 @@ G(Vector_of) * G(vec_new)(VecAllocator allocator) {
 // Resizes vector to fit length
 bool G(vec_fit)(G(Vector_of) * vec) {
    const size_t power = ceilf(log2f(vec->len + 1));
-   const size_t new_capacity = sizeof(vec->vec[0]) * powf(2, power);
+   const size_t new_capacity = powf(2, power);
 
-   if (new_capacity < vec->capacity || new_capacity > vec->capacity) {
-      void *tmp = vec->allocator.alloc(new_capacity);
+   if (new_capacity != vec->capacity) {
+      void *tmp = vec->allocator.alloc(new_capacity * sizeof(vec->vec[0]));
       if (!tmp) {
          return false;
       }
@@ -96,14 +96,14 @@ bool G(vec_fit)(G(Vector_of) * vec) {
 // Pushes a value to vector
 bool G(vec_push)(G(Vector_of) * vec, VEC_ITEM_TYPE item) {
    if (vec->len == 0 && vec->capacity == 0) {
-      vec->vec = vec->allocator.alloc(sizeof(vec->vec[0]));
+      vec->vec = vec->allocator.alloc(sizeof(vec->vec[0]) * VEC_INIT_CAP_SIZE);
       if (!vec->vec) {
          return false;
       }
 
       vec->vec[0] = item;
       vec->len = 1;
-      vec->capacity = sizeof(vec->vec[0]);
+      vec->capacity = VEC_INIT_CAP_SIZE;
       return true;
    }
 
@@ -217,8 +217,7 @@ bool G(vec_append)(G(Vector_of) * dest, const G(Vector_of) * src) {
 }
 
 G(Vector_of)
-    * G(vec_from)(
-        VecAllocator allocator, VEC_ITEM_TYPE *const arr, size_t length, size_t item_size) {
+*G(vec_from)(VecAllocator allocator, VEC_ITEM_TYPE *const arr, size_t length) {
    G(Vector_of) *vec = G(vec_new)(allocator);
    for (size_t i = 0; i < length; i++) {
       if (!G(vec_push)(vec, arr[i])) {

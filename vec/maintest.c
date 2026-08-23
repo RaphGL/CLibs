@@ -24,7 +24,7 @@ typedef struct {
 void test_int(void) {
    int arr[] = { 1, 2, 3, 4, 5 };
    Vector_of_int *int_vec
-       = vec_from_int(VEC_DEFAULT_ALLOCATOR, arr, sizeof(arr) / sizeof(arr[0]), sizeof(arr[0]));
+       = vec_from_int(VEC_DEFAULT_ALLOCATOR, arr, sizeof(arr) / sizeof(arr[0]));
    vec_printf_int("%d", int_vec);
    assert(vec_len_int(int_vec) == 5);
    vec_free_int(int_vec);
@@ -91,7 +91,7 @@ void test_struct(void) {
            .year = 2222,
        });
 
-   assert(vec_capacity_teststruct(vec) == sizeof(TestStruct));
+   assert(vec_capacity_teststruct(vec) == VEC_INIT_CAP_SIZE);
    vec_push_teststruct(vec,
        (TestStruct) {
            .name = "vector",
