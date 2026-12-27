@@ -1,4 +1,6 @@
 #include "../bstr/bstr.h"
+#include <ctype.h>
+#include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -133,6 +135,65 @@ static bool arg_is_flag(bstr *arg) {
 
 bool flag_parsed(flag_Parser *p) { return p->parsed; }
 
+static char *expected_value(struct flag_flag *flag) {
+   switch (flag->type) {
+   case FLAG_BOOL:
+      return "true or false";
+   case FLAG_LONG:
+   case FLAG_LONGLONG:
+      return "an integer";
+   case FLAG_ULONG:
+   case FLAG_ULONGLONG:
+      return "a non-negative integer";
+   case FLAG_FLOAT:
+   case FLAG_DOUBLE:
+      return "a number";
+   case FLAG_STR:
+      break;
+   }
+
+   return "a string";
+}
+
+static void print_invalid_value(struct flag_flag *flag, char *value, char *reason) {
+   fprintf(stderr, "invalid value \"%s\" for --%s: %s, expected %s\n", value, flag->name.cstr,
+       reason, expected_value(flag));
+}
+
+// Checks the result of a `strto<type>` function and prints an error if `value` is invalid.
+static bool check_number(struct flag_flag *flag, char *value, char *end) {
+   bool is_unsigned = flag->type == FLAG_ULONG || flag->type == FLAG_ULONGLONG;
+   char *start = value;
+   while (isspace((unsigned char) *start)) {
+      start++;
+   }
+
+   // Not every libc sets `errno` if there are no digits, and none does for trailing characters.
+   if (end == value || *end != '\0') {
+      print_invalid_value(flag, value, "wrong type");
+   } else if (is_unsigned && *start == '-') {
+      // `strtoul` and `strtoull` accept negative numbers and wrap them around.
+      print_invalid_value(flag, value, "negative number");
+   } else if (errno == ERANGE) {
+      print_invalid_value(flag, value, "out of range");
+   } else {
+      return true;
+   }
+
+   return false;
+}
+
+// Keeps the previous value of the flag if the new one is invalid.
+#define PARSE_NUMBER(T, ...)                                                                       \
+   do {                                                                                            \
+      char *end;                                                                                   \
+      errno = 0;                                                                                   \
+      T number = __VA_ARGS__;                                                                      \
+      if (check_number(curr_flag, flag_val, end)) {                                                \
+         curr_flag->T##_flag = number;                                                             \
+      }                                                                                            \
+   } while (0)
+
 void flag_parse(flag_Parser *p) {
    for (int curr_arg_idx = 0; curr_arg_idx < p->argc; curr_arg_idx++) {
       bstr arg = bstr_new(p->argv[curr_arg_idx]);
@@ -180,6 +241,8 @@ void flag_parse(flag_Parser *p) {
                curr_flag->bool_flag = true;
             } else if (bstr_equal(flag_value, bstr_new("false"))) {
                curr_flag->bool_flag = false;
+            } else {
+               print_invalid_value(curr_flag, flag_val, "wrong type");
             }
             break;
 
@@ -188,27 +251,27 @@ void flag_parse(flag_Parser *p) {
             break;
 
          case FLAG_LONG:
-            curr_flag->long_flag = strtol(flag_val, NULL, 10);
+            PARSE_NUMBER(long, strtol(flag_val, &end, 10));
             break;
 
          case FLAG_ULONG:
-            curr_flag->ulong_flag = strtoul(flag_val, NULL, 10);
+            PARSE_NUMBER(ulong, strtoul(flag_val, &end, 10));
             break;
 
          case FLAG_LONGLONG:
-            curr_flag->longlong_flag = strtoll(flag_val, NULL, 10);
+            PARSE_NUMBER(longlong, strtoll(flag_val, &end, 10));
             break;
 
          case FLAG_ULONGLONG:
-            curr_flag->ulonglong_flag = strtoull(flag_val, NULL, 10);
+            PARSE_NUMBER(ulonglong, strtoull(flag_val, &end, 10));
             break;
 
          case FLAG_DOUBLE:
-            curr_flag->double_flag = strtod(flag_val, NULL);
+            PARSE_NUMBER(double, strtod(flag_val, &end));
             break;
 
          case FLAG_FLOAT:
-            curr_flag->float_flag = strtof(flag_val, NULL);
+            PARSE_NUMBER(float, strtof(flag_val, &end));
             break;
          }
 

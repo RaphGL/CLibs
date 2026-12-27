@@ -3,6 +3,35 @@
 #include <stdio.h>
 #include <string.h>
 
+// Invalid values are reported on stderr and leave the default in place.
+static void test_invalid_values(void) {
+   char *argv[] = { "--long=abc", "--ulong=-1", "--longlong=99999999999999999999", "--ulonglong",
+      "12abc", "--float=1.5x", "--bool=maybe", "--trailing=7 ", "--valid=-3" };
+   int argc = sizeof(argv) / sizeof(argv[0]);
+
+   flag_Parser p = flag_new(argc, argv);
+   long *l = flag_long(&p, "long", 1, "");
+   unsigned long *ul = flag_ulong(&p, "ulong", 2, "");
+   long long *ll = flag_longlong(&p, "longlong", 3, "");
+   unsigned long long *ull = flag_ulonglong(&p, "ulonglong", 4, "");
+   float *f = flag_float(&p, "float", 5.5f, "");
+   bool *b = flag_bool(&p, "bool", true, "");
+   long *trailing = flag_long(&p, "trailing", 6, "");
+   long *valid = flag_long(&p, "valid", 7, "");
+   flag_parse(&p);
+
+   assert(*l == 1);
+   assert(*ul == 2);
+   assert(*ll == 3);
+   assert(*ull == 4);
+   assert(*f == 5.5f);
+   assert(*b);
+   assert(*trailing == 6);
+   assert(*valid == -3);
+
+   flag_free(&p);
+}
+
 int main(void) {
    char *argv[] = { "--test=77", "--funnyno", "69420", "first_remaining", "--is-true", "-pi",
       "3.14159265359", "--hello:world", "second remaining" };
@@ -32,5 +61,7 @@ int main(void) {
    assert(*is_true);
 
    flag_free(&p);
+
+   test_invalid_values();
    puts("test passed.");
 }
