@@ -47,6 +47,10 @@ typedef struct flag_parser {
    bool parsed;
    struct vector_of_flag *flags;
    struct vector_of_str *remaining;
+   // Arguments after the first standalone "--", borrowed from argv.
+   // Without a separator these are 0 and NULL.
+   int tail_argc;
+   char **tail_argv;
 } flag_Parser;
 
 // Initializes parser.
@@ -64,7 +68,7 @@ size_t flag_nflags(flag_Parser *p);
 // Prints all the flags that have been setup for the parser.
 void flag_print_flags(flag_Parser *p);
 
-// Returns the number of remaining args after flags have been handled.
+// Counts positional arguments, including everything after "--" but not the separator.
 size_t flag_nargs(flag_Parser *p);
 // Retrieves remaining args after flags have been handled by index starting from 0.
 char *flag_arg(flag_Parser *p, size_t idx);
