@@ -30,15 +30,16 @@ void flag_free(flag_Parser *p) {
    vec_free_str(p->remaining);
 }
 
-size_t flag_nargs(flag_Parser *p) { return vec_len_str(p->remaining); }
+size_t flag_nargs(flag_Parser *p) { return vec_len_str(p->remaining) + p->tail_argc; }
 
 char *flag_arg(flag_Parser *p, size_t idx) {
    char *arg;
-   if (!vec_get_str(p->remaining, idx, &arg)) {
-      return NULL;
+   if (vec_get_str(p->remaining, idx, &arg)) {
+      return arg;
    }
 
-   return arg;
+   size_t tail_idx = idx - vec_len_str(p->remaining);
+   return tail_idx < (size_t)p->tail_argc ? p->tail_argv[tail_idx] : NULL;
 }
 
 #define CREATE_FLAG(T, flag_type)                                                                  \
@@ -136,6 +137,12 @@ bool flag_parsed(flag_Parser *p) { return p->parsed; }
 void flag_parse(flag_Parser *p) {
    for (int curr_arg_idx = 0; curr_arg_idx < p->argc; curr_arg_idx++) {
       bstr arg = bstr_new(p->argv[curr_arg_idx]);
+
+      if (bstr_equal(arg, bstr_new("--"))) {
+         p->tail_argc = p->argc - curr_arg_idx - 1;
+         p->tail_argv = p->argv + curr_arg_idx + 1;
+         break;
+      }
 
       if (!arg_is_flag(&arg)) {
          vec_push_str(p->remaining, arg.cstr);

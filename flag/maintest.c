@@ -4,6 +4,43 @@
 #include <string.h>
 
 int main(void) {
+   {
+      char *argv[] = { "before", "-n", "7", "--", "--n=42", "-v", "--", "after" };
+      flag_Parser p = flag_new(sizeof(argv) / sizeof(argv[0]), argv);
+      long *n = flag_long(&p, "n", 0, "a number");
+      bool *verbose = flag_bool(&p, "v", false, "verbose");
+
+      flag_parse(&p);
+      assert(flag_parsed(&p));
+      assert(*n == 7);
+      assert(!*verbose);
+      assert(p.tail_argc == 4);
+      assert(p.tail_argv == argv + 4);
+      assert(flag_nargs(&p) == 5);
+      assert(flag_arg(&p, 0) == argv[0]);
+      for (size_t i = 0; i < 4; i++) {
+         assert(flag_arg(&p, i + 1) == argv[i + 4]);
+      }
+      assert(flag_arg(&p, 5) == NULL);
+      flag_free(&p);
+   }
+
+   {
+      char *argv[] = { "--name", "--", "-v", "--" };
+      flag_Parser p = flag_new(sizeof(argv) / sizeof(argv[0]), argv);
+      char **name = flag_str(&p, "name", "", "a name");
+      bool *verbose = flag_bool(&p, "v", false, "verbose");
+
+      flag_parse(&p);
+      assert(*name == argv[1]);
+      assert(*verbose);
+      assert(p.tail_argc == 0);
+      assert(p.tail_argv == argv + 4);
+      assert(flag_nargs(&p) == 0);
+      assert(flag_arg(&p, 0) == NULL);
+      flag_free(&p);
+   }
+
    char *argv[] = { "--test=77", "--funnyno", "69420", "first_remaining", "--is-true", "-pi",
       "3.14159265359", "--hello:world", "second remaining" };
    int argc = sizeof(argv) / sizeof(argv[0]);
@@ -20,6 +57,8 @@ int main(void) {
    assert(flag_parsed(&p) == false);
    flag_parse(&p);
    assert(flag_parsed(&p) == true);
+   assert(p.tail_argc == 0);
+   assert(p.tail_argv == NULL);
 
    assert(flag_nargs(&p) == 2);
    assert(strcmp(flag_arg(&p, 0), "first_remaining") == 0);
